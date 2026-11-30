@@ -96,6 +96,8 @@ export async function runIndexingJob({
 
   if (ownsVectorStore) {
     await vectorStore.close();
+  } else {
+    await vectorStore.finalize();
   }
 
   const summary = `Indexing completed!\n\n` +

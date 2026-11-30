@@ -36,6 +36,21 @@ type ChunkMetadata = {
   [key: string]: any;
 };
 
+async function separateChunks(index: LocalIndex): Promise<void> {
+  const indexPath = path.join(index.folderPath, index.indexName);
+  const json = await fs.readFile(indexPath, "utf8");
+  const formatted = json.replace(/"(?:\\.|[^"\\])*"|},{/g, (match) =>
+    match === "},{" ? "},\n{" : match,
+  );
+  const tempPath = `${indexPath}.index.tmp`;
+  try {
+    await fs.writeFile(tempPath, formatted, "utf8");
+    await fs.rename(tempPath, indexPath);
+  } finally {
+    await fs.rm(tempPath, { force: true });
+  }
+}
+
 export class VectorStore {
   private dbPath: string;
   private shardDirs: string[] = [];
@@ -325,10 +340,19 @@ export class VectorStore {
     return false;
   }
 
+  async finalize(): Promise<void> {
+    await this.updateMutex;
+    for (const dir of this.shardDirs) {
+      await separateChunks(this.openShard(dir));
+    }
+  }
+
   /**
-   * Release the active shard reference.
+   * Finalize shards and release the active shard reference.
    */
   async close(): Promise<void> {
+    if (!this.activeShard) return;
+    await this.finalize();
     this.activeShard = null;
   }
 }
