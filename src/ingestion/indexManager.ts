@@ -47,6 +47,8 @@ export interface IndexingOptions {
   chunkOverlap: number;
   maxConcurrent: number;
   enableOCR: boolean;
+  ocrLanguages?: string[];
+  ocrMaxPages?: number;
   autoReindex: boolean;
   parseDelayMs: number;
   failureReportPath?: string;
@@ -361,6 +363,8 @@ export class IndexManager {
         enableOCR,
         client,
         this.options.additionalPlainTextExtensions ?? new Set<string>(),
+        this.options.ocrLanguages,
+        this.options.ocrMaxPages,
       );
       if (!parsedResult.success) {
         this.recordFailure(parsedResult.reason, parsedResult.details, file);

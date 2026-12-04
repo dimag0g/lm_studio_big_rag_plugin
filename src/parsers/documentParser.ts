@@ -53,6 +53,8 @@ export async function parseDocument(
   enableOCR: boolean = false,
   client?: LMStudioClient,
   additionalPlainTextExtensions: ReadonlySet<string> = new Set<string>(),
+  ocrLanguages?: string[],
+  ocrMaxPages?: number,
 ): Promise<DocumentParseResult> {
   const ext = path.extname(filePath).toLowerCase();
   const fileName = path.basename(filePath);
@@ -108,7 +110,7 @@ export async function parseDocument(
         console.warn(`[Parser] No LM Studio client available for PDF parsing: ${fileName}`);
         return { success: false, reason: "pdf.missing-client" };
       }
-      const pdfResult = await parsePDF(filePath, client, enableOCR);
+      const pdfResult = await parsePDF(filePath, client, enableOCR, ocrLanguages, ocrMaxPages);
       if (pdfResult.success) {
         return buildSuccess(pdfResult.text);
       }
@@ -145,7 +147,7 @@ export async function parseDocument(
         return { success: false, reason: "image.ocr-disabled" };
       }
       try {
-        const text = await parseImage(filePath);
+        const text = await parseImage(filePath, ocrLanguages);
         const cleaned = cleanAndValidate(text, "image.empty", fileName);
         return cleaned.success ? buildSuccess(cleaned.value) : cleaned;
       } catch (error) {

@@ -164,7 +164,10 @@ The plugin provides the following configuration options:
 ### Performance Settings
 
 - **Max Concurrent Files** (1-10, default: 1): Number of files to process simultaneously
-- **Enable OCR** (default: true): Enable OCR for image files and image-based PDFs using LM Studio's built-in document parser
+- **Enable OCR** (default: true): Enable Tesseract.js OCR for image files and the local OCR fallback for image-based PDFs.
+- **OCR Languages** (default: `eng`): Tesseract language codes separated by commas or spaces, for example `eng, deu` or `chi_sim`. Empty input uses `eng`. Language data must be available locally or downloaded on first use. This setting does not affect LM Studio's built-in PDF parser.
+- **CLI OCR languages**: Set `BIG_RAG_OCR_LANGUAGES` to the same list when using `npm run index:cli`. After changing languages, run a full reindex with **Skip Previously Indexed Files** off to reprocess unchanged files.
+- **PDF OCR Maximum Pages** (default: 50): Maximum number of pages processed per PDF by the local OCR fallback; it does not limit LM Studio's PDF parser or text extraction. For CLI indexing, set `BIG_RAG_OCR_MAX_PAGES`. Run a full reindex after changing this setting to reprocess unchanged files.
 
 ### File indexing filters
 
@@ -448,6 +451,7 @@ Larger **Chunk Size** (1024) and default retrieval settings work well for manual
 - Tesseract.js downloads language data on first use
 - Ensure internet connectivity during first OCR operation
 - Check that image files are valid and readable
+- OCR drops lines with no words of 4 letters or more
 
 ### Failure Reason Reporting
 
