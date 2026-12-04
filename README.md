@@ -24,11 +24,16 @@ A powerful RAG (Retrieval-Augmented Generation) plugin for LM Studio that can in
 | Category | Extensions |
 |----------|------------|
 | Documents | `.pdf`, `.epub`, `.txt`, `.text` |
+| Email | `.eml` |
 | Markdown | `.md`, `.mdx`, `.markdown`, `.mkd`, `.mkdn`, `.mdown` |
 | Web | `.htm`, `.html`, `.xhtml` |
 | Images (OCR) | `.bmp`, `.jpeg`, `.jpg`, `.png` |
 
-PDF, EPUB, HTML, and images use dedicated parsers. Plain-text and Markdown files use the text parser.
+Email indexing keeps From, To, Subject, Date, and Message-ID headers and the
+plain-text message body. HTML-only messages are converted to text; attachments
+and other headers are excluded.
+
+PDF, EPUB, EML, HTML, and images use dedicated parsers. Plain-text and Markdown files use the text parser.
 
 ### Additional plain-text extensions (user-configured)
 
