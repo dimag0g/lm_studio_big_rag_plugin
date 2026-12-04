@@ -1,0 +1,54 @@
+From: =?UTF-8?Q?Jos=C3=A9?= <jose@example.com>
+To: Alice <alice@example.com>,
+ Bob <bob@example.com>
+Subject: =?UTF-8?Q?Caf=C3=A9?=
+Date: Tue, 1 Dec 2026 10:00:00 +0100
+Message-ID: <message@example.com>
+Cc: hidden@example.com
+Received: secret-routing-info
+Content-Type: multipart/mixed; boundary="mixed"
+
+--mixed
+Content-Type: multipart/alternative; boundary="alternative"
+
+--alternative
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hello caf=C3=A9!
+--alternative
+Content-Type: text/html; charset="utf-8"
+
+<p>Alternative HTML should not be duplicated</p>
+--alternative--
+--mixed
+Content-Type: text/plain; name="private.txt"
+Content-Disposition: attachment; filename="private.txt"
+
+ATTACHMENT SECRET
+--mixed
+Content-Type: text/plain; name="inline.txt"
+Content-Disposition: inline; filename="inline.txt"
+
+INLINE ATTACHMENT SECRET
+--mixed
+Content-Type: text/plain; name="named.txt"
+
+NAMED ATTACHMENT SECRET
+--mixed
+Content-Type: multipart/mixed; boundary="attached-multipart"
+Content-Disposition: attachment
+
+--attached-multipart
+Content-Type: text/plain
+
+MULTIPART ATTACHMENT SECRET
+--attached-multipart--
+--mixed
+Content-Type: message/rfc822
+Content-Disposition: attachment; filename="forwarded.eml"
+
+Subject: attached subject
+
+FORWARDED SECRET
+--mixed--
