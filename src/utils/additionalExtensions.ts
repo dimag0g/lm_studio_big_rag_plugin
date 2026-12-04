@@ -62,9 +62,9 @@ export const BLOCKED_BINARY_EXTENSIONS = new Set(
   ].map((ext) => ext.toLowerCase()),
 );
 
-/** Built-in extensions with dedicated non-plain-text parsers (PDF, EPUB, HTML, images, archives). */
+/** Built-in extensions with dedicated non-plain-text parsers. */
 export const BUILTIN_NON_PLAINTEXT_EXTENSIONS = new Set(
-  [".htm", ".html", ".xhtml", ".pdf", ".epub", ".bmp", ".jpg", ".jpeg", ".png", ".rar"].map(
+  [".htm", ".html", ".xhtml", ".pdf", ".epub", ".eml", ".bmp", ".jpg", ".jpeg", ".png", ".rar"].map(
     (ext) => ext.toLowerCase(),
   ),
 );

@@ -4,6 +4,7 @@ import { parsePDF, type PdfFailureReason } from "./pdfParser";
 import { parseEPUB } from "./epubParser";
 import { parseImage } from "./imageParser";
 import { parseText } from "./textParser";
+import { parseEmail } from "./emailParser";
 import { type LMStudioClient } from "@lmstudio/sdk";
 import {
   IMAGE_EXTENSION_SET,
@@ -33,6 +34,8 @@ export type ParseFailureReason =
   | "html.error"
   | "text.empty"
   | "text.error"
+  | "email.empty"
+  | "email.error"
   | "image.ocr-disabled"
   | "image.empty"
   | "image.error"
@@ -68,6 +71,20 @@ export async function parseDocument(
   });
 
   try {
+    if (ext === ".eml") {
+      try {
+        const text = cleanAndValidate(await parseEmail(filePath), "email.empty", fileName);
+        return text.success ? buildSuccess(text.value) : text;
+      } catch (error) {
+        console.error(`[Parser][Email] Error parsing ${filePath}:`, error);
+        return {
+          success: false,
+          reason: "email.error",
+          details: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }
+
     if (isHtmlExtension(ext)) {
       try {
         const text = cleanAndValidate(
