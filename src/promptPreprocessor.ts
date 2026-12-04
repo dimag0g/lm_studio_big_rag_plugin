@@ -2,7 +2,7 @@ import {
   type ChatMessage,
   type PromptPreprocessorController,
 } from "@lmstudio/sdk";
-import { configSchematics, DEFAULT_PROMPT_TEMPLATE, resolveEmbeddingModelId } from "./config";
+import { configSchematics, DEFAULT_PROMPT_TEMPLATE, resolveEmbeddingModelId, resolveOcrLanguages, resolveOcrMaxPages } from "./config";
 import { performSanityChecks } from "./utils/sanityChecks";
 import { tryStartIndexing, finishIndexing } from "./utils/indexingLock";
 import { deleteEmbeddingIndexManifest } from "./utils/embeddingIndexManifest";
@@ -170,6 +170,8 @@ export async function preprocess(
   }
 
   try {
+    const ocrLanguages = resolveOcrLanguages(pluginConfig.get("ocrLanguages"));
+    const ocrMaxPages = resolveOcrMaxPages(pluginConfig.get("ocrMaxPages"));
     // Re-run sanity checks when paths change or on first run.
     const resolvedDocumentsDirs = documentsDirs.map((dir) => path.resolve(dir)).join("\n");
     const resolvedVectorStoreDir = path.resolve(vectorStoreDir);
@@ -247,6 +249,8 @@ export async function preprocess(
       chunkOverlap,
       maxConcurrent,
       enableOCR,
+      ocrLanguages,
+      ocrMaxPages,
       parseDelayMs,
       reindexRequested,
       excludePatterns,
@@ -280,6 +284,8 @@ export async function preprocess(
             chunkOverlap,
             maxConcurrent,
             enableOCR,
+            ocrLanguages,
+            ocrMaxPages,
             autoReindex: false,
             parseDelayMs,
             excludePatterns,
@@ -487,6 +493,8 @@ interface ConfigReindexOpts {
   chunkOverlap: number;
   maxConcurrent: number;
   enableOCR: boolean;
+  ocrLanguages: string[];
+  ocrMaxPages: number;
   parseDelayMs: number;
   reindexRequested: boolean;
   excludePatterns: string[];
@@ -503,6 +511,8 @@ async function maybeHandleConfigTriggeredReindex({
   chunkOverlap,
   maxConcurrent,
   enableOCR,
+  ocrLanguages,
+  ocrMaxPages,
   parseDelayMs,
   reindexRequested,
   excludePatterns,
@@ -547,6 +557,8 @@ async function maybeHandleConfigTriggeredReindex({
       chunkOverlap,
       maxConcurrent,
       enableOCR,
+      ocrLanguages,
+      ocrMaxPages,
       autoReindex: skipPreviouslyIndexed,
       parseDelayMs,
       excludePatterns,
