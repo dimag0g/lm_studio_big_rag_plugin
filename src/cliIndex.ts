@@ -1,7 +1,7 @@
 import { LMStudioClient } from "@lmstudio/sdk";
 import { VectorStore } from "./vectorstore/vectorStore";
 import { IndexManager } from "./ingestion/indexManager";
-import { resolveEmbeddingModelId } from "./config";
+import { resolveEmbeddingModelId, resolveOcrLanguages, resolveOcrMaxPages } from "./config";
 import { syncEmbeddingManifestAfterIndexing } from "./utils/embeddingIndexManifest";
 import { parseExcludePatternsFromEnv } from "./utils/fileExcludePatterns";
 import { parseAdditionalExtensionsFromEnv, resolveAdditionalExtensions } from "./utils/additionalExtensions";
@@ -32,6 +32,9 @@ async function main() {
     : 1;
   const enableOCR =
     (process.env.BIG_RAG_ENABLE_OCR ?? "true").toLowerCase() === "true";
+  const ocrLanguages = resolveOcrLanguages(process.env.BIG_RAG_OCR_LANGUAGES);
+  const ocrMaxPagesRaw = process.env.BIG_RAG_OCR_MAX_PAGES?.trim();
+  const ocrMaxPages = resolveOcrMaxPages(ocrMaxPagesRaw ? Number(ocrMaxPagesRaw) : undefined);
   const autoReindex =
     (process.env.BIG_RAG_FORCE_REINDEX ?? "false").toLowerCase() !== "true";
   const parseDelayMs = process.env.BIG_RAG_PARSE_DELAY_MS
@@ -96,6 +99,8 @@ async function main() {
     chunkOverlap,
     maxConcurrent,
     enableOCR,
+    ocrLanguages,
+    ocrMaxPages,
     autoReindex,
     parseDelayMs,
     failureReportPath,

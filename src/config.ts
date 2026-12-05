@@ -8,6 +8,23 @@ export function resolveEmbeddingModelId(raw: string | undefined | null): string 
   return t.length > 0 ? t : DEFAULT_EMBEDDING_MODEL_ID;
 }
 
+export function resolveOcrLanguages(raw?: string | null): string[] {
+  const value = raw?.trim() || "eng";
+  const languages = value.split(/[,\s;]+/).filter(Boolean);
+  if (languages.length === 0 || languages.some((language) => !/^[a-zA-Z0-9_]+$/.test(language))) {
+    throw new Error("OCR languages must be Tesseract language codes separated by commas, semicolons, or whitespace.");
+  }
+  return [...new Set(languages)];
+}
+
+export function resolveOcrMaxPages(raw?: number | null): number {
+  const maxPages = raw ?? 50;
+  if (!Number.isSafeInteger(maxPages) || maxPages < 1) {
+    throw new Error("PDF OCR maximum pages must be a positive integer.");
+  }
+  return maxPages;
+}
+
 export const DEFAULT_PROMPT_TEMPLATE = `{{user_query}}
 
 Use the citations below to respond, but only if they are relevant. Otherwise, use big_rag_search tool to obtain more relevant citations. If no relevant citations were found, state so plainly; do not guess.
@@ -135,9 +152,30 @@ export const configSchematics = createConfigSchematics()
     "boolean",
     {
       displayName: "Enable OCR",
-      subtitle: "Enable OCR for image files and image-based PDFs using LM Studio's built-in document parser.",
+      subtitle: "Enable OCR for image files and image-based PDFs using Tesseract.js.",
     },
     true,
+  )
+  .field(
+    "ocrLanguages",
+    "string",
+    {
+      displayName: "OCR Languages",
+      subtitle: "Tesseract language codes separated by commas or spaces, e.g. eng, deu. Used for images and the local PDF OCR fallback.",
+      placeholder: "eng fra deu",
+    },
+    "eng",
+  )
+  .field(
+    "ocrMaxPages",
+    "numeric",
+    {
+      int: true,
+      min: 1,
+      displayName: "PDF OCR Maximum Pages",
+      subtitle: "Maximum number of pages per PDF processed by the local OCR fallback.",
+    },
+    50,
   )
   .field(
     "excludeFilenamePatterns",
