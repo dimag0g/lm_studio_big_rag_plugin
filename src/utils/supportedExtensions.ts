@@ -3,6 +3,7 @@ const MARKDOWN_EXTENSIONS = [".md", ".markdown", ".mdown", ".mdx", ".mkd", ".mkd
 const TEXT_EXTENSIONS = [".txt", ".text"];
 const PDF_EXTENSIONS = [".pdf"];
 const EPUB_EXTENSIONS = [".epub"];
+const EMAIL_EXTENSIONS = [".eml"];
 const IMAGE_EXTENSIONS = [".bmp", ".jpg", ".jpeg", ".png"];
 const ARCHIVE_EXTENSIONS = [".rar"];
 
@@ -12,6 +13,7 @@ const ALL_EXTENSION_GROUPS = [
   TEXT_EXTENSIONS,
   PDF_EXTENSIONS,
   EPUB_EXTENSIONS,
+  EMAIL_EXTENSIONS,
   IMAGE_EXTENSIONS,
   ARCHIVE_EXTENSIONS,
 ];

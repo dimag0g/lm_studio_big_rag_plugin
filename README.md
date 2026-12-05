@@ -13,6 +13,7 @@ A powerful RAG (Retrieval-Augmented Generation) plugin for LM Studio that can in
 - **OCR Support**: Optional OCR for image files using Tesseract
 - **Vector Search**: Uses Vectra with sharded indexes for efficient vector storage and retrieval (avoids single-file size limits)
 - **Incremental Indexing**: Automatically detects and skips already-indexed files
+- **Rescan cleanup**: Removes embeddings for files absent from the scan, including excluded files and files under unavailable roots
 - **Concurrent Processing**: Configurable concurrency for optimal performance
 - **Persistent Storage**: Vector embeddings are stored locally and persist across sessions
 
@@ -23,11 +24,16 @@ A powerful RAG (Retrieval-Augmented Generation) plugin for LM Studio that can in
 | Category | Extensions |
 |----------|------------|
 | Documents | `.pdf`, `.epub`, `.txt`, `.text` |
+| Email | `.eml` |
 | Markdown | `.md`, `.mdx`, `.markdown`, `.mkd`, `.mkdn`, `.mdown` |
 | Web | `.htm`, `.html`, `.xhtml` |
 | Images (OCR) | `.bmp`, `.jpeg`, `.jpg`, `.png` |
 
-PDF, EPUB, HTML, and images use dedicated parsers. Plain-text and Markdown files use the text parser.
+Email indexing keeps From, To, Subject, Date, and Message-ID headers and the
+plain-text message body. HTML-only messages are converted to text; attachments
+and other headers are excluded.
+
+PDF, EPUB, EML, HTML, and images use dedicated parsers. Plain-text and Markdown files use the text parser.
 
 ### Additional plain-text extensions (user-configured)
 
@@ -138,7 +144,7 @@ The plugin provides the following configuration options:
 
 ### Required Settings
 
-- **Documents Directory**: Root directory containing your documents (read access required). Multiple roots are supported — separate them with commas or put each on its own line. Example: `/docs/a, /docs/b`. Missing paths are skipped with a warning.
+- **Documents Directory**: Root directory containing your documents (read access required). Multiple roots are supported — separate them with commas or put each on its own line. Example: `/docs/a, /docs/b`. Unavailable paths are skipped with a warning.
 - **Vector Store Directory**: Where the vector database will be stored (read/write access required)
 
 ### Embedding model
@@ -158,11 +164,14 @@ The plugin provides the following configuration options:
 ### Performance Settings
 
 - **Max Concurrent Files** (1-10, default: 1): Number of files to process simultaneously
-- **Enable OCR** (default: true): Enable OCR for image files and image-based PDFs using LM Studio's built-in document parser
+- **Enable OCR** (default: true): Enable Tesseract.js OCR for image files and the local OCR fallback for image-based PDFs.
+- **OCR Languages** (default: `eng`): Tesseract language codes separated by commas or spaces, for example `eng, deu` or `chi_sim`. Empty input uses `eng`. Language data must be available locally or downloaded on first use. This setting does not affect LM Studio's built-in PDF parser.
+- **CLI OCR languages**: Set `BIG_RAG_OCR_LANGUAGES` to the same list when using `npm run index:cli`. After changing languages, run a full reindex with **Skip Previously Indexed Files** off to reprocess unchanged files.
+- **PDF OCR Maximum Pages** (default: 50): Maximum number of pages processed per PDF by the local OCR fallback; it does not limit LM Studio's PDF parser or text extraction. For CLI indexing, set `BIG_RAG_OCR_MAX_PAGES`. Run a full reindex after changing this setting to reprocess unchanged files.
 
 ### File indexing filters
 
-- **Exclude filename patterns**: Optional globs (one per line) matched against paths relative to the Documents Directory. Example: `*.png`, `node_modules/**`, `target/**`. Applied after the extension gate; does not remove chunks already in the vector store.
+- **Exclude filename patterns**: Optional globs (one per line) matched against paths relative to the Documents Directory. Example: `*.png`, `node_modules/**`, `target/**`. Applied after the extension gate; existing chunks for excluded files are removed on rescan.
 - **Additional plain-text extensions**: See [Additional plain-text extensions](#additional-plain-text-extensions-user-configured) above. Configured in the same sidebar block; files matching listed extensions are read as UTF-8 plain text and chunked like `.txt`.
 
 CLI equivalents: `BIG_RAG_EXCLUDE_PATTERNS` and `BIG_RAG_ADDITIONAL_EXTENSIONS` (semicolon-separated for env vars).
@@ -172,6 +181,8 @@ CLI equivalents: `BIG_RAG_EXCLUDE_PATTERNS` and `BIG_RAG_ADDITIONAL_EXTENSIONS` 
 - **Manual Reindex Trigger** (toggle): Turn ON, then send a chat message to run indexing. It does **not** auto-reset — turn it OFF again when finished, or every subsequent chat with the plugin enabled will reindex.
 - **Skip Previously Indexed Files** (default: true): When Manual Reindex is on, skip unchanged files (hash match). Turn this OFF for a full rebuild of every file.
 - **Automatic First-Run**: If the vector store is empty, the plugin automatically indexes the configured documents the first time any chat message is processed—no manual input is required.
+
+Rescanning removes chunks for every file not found by the scan, including files in unavailable or removed document roots and files omitted because of scan errors or changed filters. Ensure all intended roots are accessible before rescanning.
 
 ## Usage
 
@@ -440,6 +451,7 @@ Larger **Chunk Size** (1024) and default retrieval settings work well for manual
 - Tesseract.js downloads language data on first use
 - Ensure internet connectivity during first OCR operation
 - Check that image files are valid and readable
+- OCR drops lines with no words of 4 letters or more
 
 ### Failure Reason Reporting
 
