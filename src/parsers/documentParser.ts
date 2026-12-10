@@ -21,6 +21,7 @@ export interface ParsedDocument {
     fileName: string;
     extension: string;
     parsedAt: Date;
+    OCR: boolean;
   };
 }
 
@@ -54,7 +55,7 @@ export async function parseDocument(
   const ext = path.extname(filePath).toLowerCase();
   const fileName = path.basename(filePath);
 
-  const buildSuccess = (text: string): DocumentParseResult => ({
+  const buildSuccess = (text: string, OCR = false): DocumentParseResult => ({
     success: true,
     document: {
       text,
@@ -63,6 +64,7 @@ export async function parseDocument(
         fileName,
         extension: ext,
         parsedAt: new Date(),
+        OCR,
       },
     },
   });
@@ -93,7 +95,7 @@ export async function parseDocument(
       }
       const pdfResult = await parsePDF(filePath, client, enableOCR);
       if (pdfResult.success) {
-        return buildSuccess(pdfResult.text);
+        return buildSuccess(pdfResult.text, pdfResult.stage === "ocr");
       }
       return pdfResult;
     }
@@ -130,7 +132,7 @@ export async function parseDocument(
       try {
         const text = await parseImage(filePath);
         const cleaned = cleanAndValidate(text, "image.empty", fileName);
-        return cleaned.success ? buildSuccess(cleaned.value) : cleaned;
+        return cleaned.success ? buildSuccess(cleaned.value, true) : cleaned;
       } catch (error) {
         console.error(`[Parser][Image] Error parsing ${filePath}:`, error);
         return {

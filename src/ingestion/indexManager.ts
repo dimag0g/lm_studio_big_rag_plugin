@@ -403,6 +403,7 @@ export class IndexManager {
               mtime: file.mtime.toISOString(),
               startIndex: chunk.startIndex,
               endIndex: chunk.endIndex,
+              OCR: parsed.metadata.OCR,
             },
           });
         } catch (error) {

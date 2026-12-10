@@ -16,6 +16,7 @@ test("parseDocument extracts clean text from HTML files", async () => {
 
   assert.ok(result.document.text.includes("Hello There"));
   assert.ok(!result.document.text.includes("console.log"));
+  assert.equal(result.document.metadata.OCR, false);
 });
 
 test("parseDocument flattens Markdown formatting", async () => {
