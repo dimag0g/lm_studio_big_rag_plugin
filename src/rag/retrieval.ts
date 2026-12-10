@@ -111,8 +111,9 @@ export function formatRagContext(passages: RetrievedPassage[]): RagContextBlocks
   let citationNumber = 1;
   for (const passage of passages) {
     const fileName = path.basename(passage.filePath);
+    const ocrLabel = passage.metadata.OCR === true ? ", OCR" : "";
     const citationLabel =
-      `Citation ${citationNumber} (from ${fileName}, score: ${passage.score.toFixed(3)}): `;
+      `Citation ${citationNumber} (from ${fileName}${ocrLabel}, score: ${passage.score.toFixed(3)}): `;
     ragContextFull += `\n${citationLabel}"${passage.text}"\n\n`;
     ragContextPreview += `\n${citationLabel}"${summarizeText(passage.text)}"\n\n`;
     citationNumber++;
