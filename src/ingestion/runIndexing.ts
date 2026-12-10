@@ -14,6 +14,8 @@ export interface RunIndexingParams {
   chunkOverlap: number;
   maxConcurrent: number;
   enableOCR: boolean;
+  ocrLanguages?: string[];
+  ocrMaxPages?: number;
   autoReindex: boolean;
   parseDelayMs: number;
   /** Glob patterns relative to documents dir; matching supported files are not parsed or embedded. */
@@ -48,6 +50,8 @@ export async function runIndexingJob({
   chunkOverlap,
   maxConcurrent,
   enableOCR,
+  ocrLanguages,
+  ocrMaxPages,
   autoReindex,
   parseDelayMs,
   excludePatterns = [],
@@ -76,6 +80,8 @@ export async function runIndexingJob({
     chunkOverlap,
     maxConcurrent,
     enableOCR,
+    ocrLanguages,
+    ocrMaxPages,
     autoReindex: forceReindex ? false : autoReindex,
     parseDelayMs,
     excludePatterns,
