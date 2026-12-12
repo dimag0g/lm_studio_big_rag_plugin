@@ -26,3 +26,20 @@ test("formatRagContext builds citation blocks", () => {
   assert.ok(full.includes("Sample passage text"));
   assert.ok(preview.includes("Citation 1 (from readme.txt, score: 0.812)"));
 });
+
+test("formatRagContext labels citations for OCR-processed chunks", () => {
+  const { full, preview } = formatRagContext([
+    {
+      text: "OCR-extracted passage",
+      score: 0.812,
+      filePath: "/docs/scanned.pdf",
+      fileName: "scanned.pdf",
+      chunkIndex: 0,
+      shardName: "shard_000",
+      metadata: { OCR: true },
+    },
+  ]);
+
+  assert.ok(full.includes("Citation 1 (from scanned.pdf, OCR, score: 0.812)"));
+  assert.ok(preview.includes("Citation 1 (from scanned.pdf, OCR, score: 0.812)"));
+});
