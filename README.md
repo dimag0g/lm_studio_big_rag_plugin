@@ -440,9 +440,10 @@ Larger **Chunk Size** (1024) and default retrieval settings work well for manual
 
 ### OCR Not Working
 
-- Tesseract.js downloads language data on first use
-- Ensure internet connectivity during first OCR operation
-- Check that image files are valid and readable
+- Tesseract.js downloads language data on first use, ensure internet connectivity during first OCR operation
+- Check that scan files are valid and readable, and text orientation is correct
+- Single-word lines are preserved, for longer lines OCR requires 25% of words to contain 4 or more letters. Lines containing only short words are considered OCR noise and filtered out.
+- OCR discards documents with less than 50 characters that have passed the filter.
 
 ### Failure Reason Reporting
 

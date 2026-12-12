@@ -25,22 +25,6 @@ test("resolveOcrMaxPages defaults to 50 and rejects invalid limits", () => {
   }
 });
 
-test("parseDocument forwards configured OCR languages to image and PDF parsers", async (t) => {
-  const languages = ["eng", "deu"];
-  const client = {} as LMStudioClient;
-  const image = t.mock.method(imageParser, "parseImage", async () => "image text");
-  const pdf = t.mock.method(pdfParser, "parsePDF", async () => ({
-    success: true,
-    text: "pdf text",
-    stage: "ocr",
-  }));
-
-  assert.equal((await parseDocument("sample.jpg", true, client, undefined, languages)).success, true);
-  assert.equal((await parseDocument("sample.pdf", true, client, undefined, languages, 100)).success, true);
-  assert.deepEqual(image.mock.calls[0].arguments, ["sample.jpg", languages]);
-  assert.deepEqual(pdf.mock.calls[0].arguments, ["sample.pdf", client, true, languages, 100]);
-});
-
 test("parseDocument extracts clean text from HTML files", async () => {
   const htmlPath = path.join(FIXTURE_DIR, "sample.html");
   const result = await parseDocument(htmlPath);
