@@ -36,6 +36,21 @@ type ChunkMetadata = {
   [key: string]: any;
 };
 
+async function separateChunks(index: LocalIndex): Promise<void> {
+  const indexPath = path.join(index.folderPath, index.indexName);
+  const json = await fs.readFile(indexPath, "utf8");
+  const formatted = json.replace(/"(?:\\.|[^"\\])*"|},{/g, (match) =>
+    match === "},{" ? "},\n{" : match,
+  );
+  const tempPath = `${indexPath}.index.tmp`;
+  try {
+    await fs.writeFile(tempPath, formatted, "utf8");
+    await fs.rename(tempPath, indexPath);
+  } finally {
+    await fs.rm(tempPath, { force: true });
+  }
+}
+
 export class VectorStore {
   private dbPath: string;
   private shardDirs: string[] = [];
@@ -206,6 +221,19 @@ export class VectorStore {
   }
 
   /**
+   * Delete all chunks for the given source paths across all shards.
+   */
+  async deleteByFilePaths(filePaths: string[]): Promise<void> {
+    const resolvedPaths = new Set(filePaths.map((filePath) => path.resolve(filePath)));
+    return this.deleteChunksMatching(
+      (metadata: ChunkMetadata): boolean =>
+        typeof metadata.filePath === "string" &&
+        resolvedPaths.has(path.resolve(metadata.filePath)),
+      `${filePaths.length} unscanned file paths`,
+    );
+  }
+
+  /**
    * Delete chunks for a source path whose fileHash is not `keepFileHash`.
    * Used after a successful add so a failed write cannot wipe the prior index.
    */
@@ -241,10 +269,11 @@ export class VectorStore {
     predicate: (metadata: ChunkMetadata) => boolean,
     logLabel: string,
   ): Promise<void> {
-    const lastDir = this.shardDirs[this.shardDirs.length - 1];
+    
     this.updateMutex = this.updateMutex.then(async () => {
+      const lastDir = this.shardDirs[this.shardDirs.length - 1];
       for (const dir of this.shardDirs) {
-        const shard = this.openShard(dir);
+        const shard = (dir === lastDir && this.activeShard) ? this.activeShard : this.openShard(dir);
         const items = await shard.listItems();
         const toDelete = items.filter((item) => {
           const metadata = item.metadata as ChunkMetadata | undefined;
@@ -325,10 +354,19 @@ export class VectorStore {
     return false;
   }
 
+  async finalize(): Promise<void> {
+    await this.updateMutex;
+    for (const dir of this.shardDirs) {
+      await separateChunks(this.openShard(dir));
+    }
+  }
+
   /**
-   * Release the active shard reference.
+   * Finalize shards and release the active shard reference.
    */
   async close(): Promise<void> {
+    if (!this.activeShard) return;
+    await this.finalize();
     this.activeShard = null;
   }
 }

@@ -47,6 +47,8 @@ export interface IndexingOptions {
   chunkOverlap: number;
   maxConcurrent: number;
   enableOCR: boolean;
+  ocrLanguages?: string[];
+  ocrMaxPages?: number;
   autoReindex: boolean;
   parseDelayMs: number;
   failureReportPath?: string;
@@ -157,6 +159,13 @@ export class IndexManager {
       }
 
       this.options.abortSignal?.throwIfAborted();
+      const scannedPaths = new Set(files.map((file) => path.resolve(file.path)));
+      const stalePaths = [...fileInventory.keys()].filter(
+        (filePath) => !scannedPaths.has(path.resolve(filePath)),
+      );
+      if (stalePaths.length > 0) {
+        await vectorStore.deleteByFilePaths(stalePaths);
+      }
 
       console.log(
         `Found ${files.length} files to process` +
@@ -354,6 +363,8 @@ export class IndexManager {
         enableOCR,
         client,
         this.options.additionalPlainTextExtensions ?? new Set<string>(),
+        this.options.ocrLanguages,
+        this.options.ocrMaxPages,
       );
       if (!parsedResult.success) {
         this.recordFailure(parsedResult.reason, parsedResult.details, file);
@@ -403,6 +414,7 @@ export class IndexManager {
               mtime: file.mtime.toISOString(),
               startIndex: chunk.startIndex,
               endIndex: chunk.endIndex,
+              OCR: parsed.metadata.OCR,
             },
           });
         } catch (error) {

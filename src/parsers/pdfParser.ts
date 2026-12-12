@@ -3,9 +3,9 @@ import * as fs from "fs";
 import pdfParse from "pdf-parse";
 import { createWorker } from "tesseract.js";
 import { PNG } from "pngjs";
+import { cleanText, filterOcrLines } from "../utils/ocrText";
 
 const MIN_TEXT_LENGTH = 50;
-const OCR_MAX_PAGES = 50;
 const OCR_MAX_IMAGES_PER_PAGE = 3;
 const OCR_MIN_IMAGE_AREA = 10_000;
 const OCR_MAX_IMAGE_PIXELS = 50_000_000; // ~7000x7000; prevents leptonica pixdata_malloc crashes
@@ -21,8 +21,6 @@ interface ExtractedOcrImage {
 }
 
 export type PdfFailureReason =
-  | "pdf.lmstudio-error"
-  | "pdf.lmstudio-empty"
   | "pdf.pdfparse-error"
   | "pdf.pdfparse-empty"
   | "pdf.ocr-disabled"
@@ -52,13 +50,6 @@ export interface PdfParserFailure {
 
 export type PdfParserResult = PdfParserSuccess | PdfParserFailure;
 
-function cleanText(text: string): string {
-  return text
-    .replace(/\s+/g, " ")
-    .replace(/\n+/g, "\n")
-    .trim();
-}
-
 type StageResult = PdfParserSuccess | PdfParserFailure;
 
 let cachedPdfjsLib: PdfJsModule | null = null;
@@ -68,69 +59,6 @@ async function getPdfjsLib() {
     cachedPdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
   }
   return cachedPdfjsLib;
-}
-
-async function tryLmStudioParser(filePath: string, client: LMStudioClient): Promise<StageResult> {
-  const maxRetries = 2;
-  const fileName = filePath.split("/").pop() || filePath;
-
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    try {
-      const fileHandle = await client.files.prepareFile(filePath);
-      const result = await client.files.parseDocument(fileHandle, {
-        onProgress: (progress) => {
-          if (progress === 0 || progress === 1) {
-            console.log(
-              `[PDF Parser] (LM Studio) Processing ${fileName}: ${(progress * 100).toFixed(0)}%`,
-            );
-          }
-        },
-      });
-
-      const cleaned = cleanText(result.content);
-      if (cleaned.length >= MIN_TEXT_LENGTH) {
-        return {
-          success: true,
-          text: cleaned,
-          stage: "lmstudio",
-        };
-      }
-
-      console.log(
-        `[PDF Parser] (LM Studio) Parsed but got very little text from ${fileName} (length=${cleaned.length}), will try fallbacks`,
-      );
-      return {
-        success: false,
-        reason: "pdf.lmstudio-empty",
-        details: `length=${cleaned.length}`,
-      };
-    } catch (error) {
-      const isWebSocketError =
-        error instanceof Error &&
-        (error.message.includes("WebSocket") || error.message.includes("connection closed"));
-
-      if (isWebSocketError && attempt < maxRetries) {
-        console.warn(
-          `[PDF Parser] (LM Studio) WebSocket error on ${fileName}, retrying (${attempt}/${maxRetries})...`,
-        );
-        await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
-        continue;
-      }
-
-      console.error(`[PDF Parser] (LM Studio) Error parsing PDF file ${filePath}:`, error);
-      return {
-        success: false,
-        reason: "pdf.lmstudio-error",
-        details: error instanceof Error ? error.message : String(error),
-      };
-    }
-  }
-
-  return {
-    success: false,
-    reason: "pdf.lmstudio-error",
-    details: "Exceeded retry attempts",
-  };
 }
 
 async function tryPdfParse(filePath: string): Promise<StageResult> {
@@ -167,7 +95,11 @@ async function tryPdfParse(filePath: string): Promise<StageResult> {
   }
 }
 
-async function tryOcrWithPdfJs(filePath: string): Promise<StageResult> {
+async function tryOcrWithPdfJs(
+  filePath: string,
+  ocrLanguages: string[],
+  ocrMaxPages: number,
+): Promise<StageResult> {
   const fileName = filePath.split("/").pop() || filePath;
 
   let worker: Awaited<ReturnType<typeof createWorker>> | null = null;
@@ -179,13 +111,13 @@ async function tryOcrWithPdfJs(filePath: string): Promise<StageResult> {
       .promise;
 
     const numPages = pdfDocument.numPages;
-    const maxPages = Math.min(numPages, OCR_MAX_PAGES);
+    const maxPages = Math.min(numPages, ocrMaxPages);
 
     console.log(
       `[PDF Parser] (OCR) Starting OCR for ${fileName} - pages 1 to ${maxPages} (of ${numPages})`,
     );
 
-    worker = await createWorker("eng");
+    worker = await createWorker(ocrLanguages);
     const textParts: string[] = [];
     let renderErrors = 0;
     let processedImages = 0;
@@ -209,7 +141,7 @@ async function tryOcrWithPdfJs(filePath: string): Promise<StageResult> {
               data: { text },
             } = await worker.recognize(image.buffer);
             processedImages++;
-            const cleaned = cleanText(text || "");
+            const cleaned = filterOcrLines(text || "");
             if (cleaned.length > 0) {
               textParts.push(cleaned);
             }
@@ -225,12 +157,12 @@ async function tryOcrWithPdfJs(filePath: string): Promise<StageResult> {
               // worker already dead, ignore
             }
             try {
-              worker = await createWorker("eng");
+              worker = null;
+              worker = await createWorker(ocrLanguages);
             } catch (recreateError) {
               console.error(
                 `[PDF Parser] (OCR) Failed to recreate OCR worker, aborting OCR for ${fileName}`,
               );
-              worker = null;
               return {
                 success: false,
                 reason: "pdf.ocr-error",
@@ -474,24 +406,19 @@ export async function parsePDF(
   filePath: string,
   client: LMStudioClient,
   enableOCR: boolean,
+  ocrLanguages: string[] = ["eng"],
+  ocrMaxPages: number = 50,
 ): Promise<PdfParserResult> {
   const fileName = filePath.split("/").pop() || filePath;
 
-  // 1) LM Studio parser
-  const lmStudioResult = await tryLmStudioParser(filePath, client);
-  if (lmStudioResult.success) {
-    return lmStudioResult;
-  }
-  let lastFailure: PdfParserFailure = lmStudioResult;
-
-  // 2) Local pdf-parse fallback
+  // 1) Local pdf-parse
   const pdfParseResult = await tryPdfParse(filePath);
   if (pdfParseResult.success) {
     return pdfParseResult;
   }
-  lastFailure = pdfParseResult;
+  let lastFailure: PdfParserFailure = pdfParseResult;
 
-  // 3) OCR fallback (only if enabled)
+  // 2) OCR fallback (only if enabled)
   if (!enableOCR) {
     console.log(
       `[PDF Parser] (OCR) Enable OCR is off, skipping OCR fallback for ${fileName} after other methods returned no text`,
@@ -507,7 +434,7 @@ export async function parsePDF(
     `[PDF Parser] (OCR) No text extracted from ${fileName} with LM Studio or pdf-parse, attempting OCR...`,
   );
 
-  const ocrResult = await tryOcrWithPdfJs(filePath);
+  const ocrResult = await tryOcrWithPdfJs(filePath, ocrLanguages, ocrMaxPages);
   if (ocrResult.success) {
     return ocrResult;
   }

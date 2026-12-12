@@ -1,9 +1,32 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import * as path from "path";
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import { isSupportedFile, scanDirectory } from "../ingestion/fileScanner";
 import { parseDocument } from "../parsers/documentParser";
+import { type LMStudioClient } from "@lmstudio/sdk";
+import imageParser = require("../parsers/imageParser");
+import pdfParser = require("../parsers/pdfParser");
+import { resolveOcrLanguages, resolveOcrMaxPages } from "../config";
 
 const FIXTURE_DIR = path.resolve(__dirname, "../../test-fixtures");
+
+test("resolveOcrLanguages parses language lists and defaults to English", () => {
+  assert.deepEqual(resolveOcrLanguages(), ["eng"]);
+  assert.deepEqual(resolveOcrLanguages("  "), ["eng"]);
+  assert.deepEqual(resolveOcrLanguages("eng, deu\nchi_sim;eng"), ["eng", "deu", "chi_sim"]);
+  assert.throws(() => resolveOcrLanguages("../eng"), /OCR languages must be/);
+  assert.throws(() => resolveOcrLanguages(",;"), /OCR languages must be/);
+});
+
+test("resolveOcrMaxPages defaults to 50 and rejects invalid limits", () => {
+  assert.equal(resolveOcrMaxPages(), 50);
+  assert.equal(resolveOcrMaxPages(100), 100);
+  for (const invalid of [0, -1, 1.5, NaN, Infinity]) {
+    assert.throws(() => resolveOcrMaxPages(invalid), /positive integer/);
+  }
+});
 
 test("parseDocument extracts clean text from HTML files", async () => {
   const htmlPath = path.join(FIXTURE_DIR, "sample.html");
@@ -16,6 +39,7 @@ test("parseDocument extracts clean text from HTML files", async () => {
 
   assert.ok(result.document.text.includes("Hello There"));
   assert.ok(!result.document.text.includes("console.log"));
+  assert.equal(result.document.metadata.OCR, false);
 });
 
 test("parseDocument flattens Markdown formatting", async () => {
@@ -60,4 +84,25 @@ test("parseDocument reads user additional plain-text extensions", async () => {
   assert.ok(result.document.text.includes("Hello from Java fixture"));
   assert.ok(result.document.text.includes("public class SampleJava"));
 });
+
+test("email parsing keeps only selected headers and decoded body", async () => {
+  const emailPath = path.join(FIXTURE_DIR, "sample.eml");
+
+  assert.equal(isSupportedFile(emailPath), true);
+  const scannedFiles = await scanDirectory([FIXTURE_DIR]);
+  assert.ok(scannedFiles.some((file) => file.path === emailPath));
+  const result = await parseDocument(emailPath, false, undefined, new Set([".eml"]));
+  assert.equal(result.success, true);
+  if (!result.success) return;
+  assert.equal(result.document.text, [
+    'From: "José" <jose@example.com>',
+    'To: "Alice" <alice@example.com>, "Bob" <bob@example.com>',
+    "Subject: Café",
+    "Date: Tue, 1 Dec 2026 10:00:00 +0100",
+    "Message-ID: <message@example.com>",
+    "",
+    "Hello café!",
+  ].join("\n"));
+});
+
 
