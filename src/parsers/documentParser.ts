@@ -201,17 +201,19 @@ type CleanResult =
   | { success: true; value: string }
   | { success: false; reason: ParseFailureReason; details?: string };
 
+const MIN_TEXT_LENGTH = 50;
+
 function cleanAndValidate(
   text: string,
   emptyReason: ParseFailureReason,
   detailsContext?: string,
 ): CleanResult {
   const cleaned = text?.trim() ?? "";
-  if (cleaned.length === 0) {
+  if (cleaned.length < MIN_TEXT_LENGTH) {
     return {
       success: false,
       reason: emptyReason,
-      details: detailsContext ? `${detailsContext} trimmed to zero length` : undefined,
+      details: detailsContext ? `${detailsContext} is shorter than minimum length` : undefined,
     };
   }
   return { success: true, value: cleaned };

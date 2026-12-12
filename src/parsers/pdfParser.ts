@@ -3,6 +3,7 @@ import * as fs from "fs";
 import pdfParse from "pdf-parse";
 import { createWorker } from "tesseract.js";
 import { PNG } from "pngjs";
+import { cleanText, filterOcrLines } from "../utils/ocrText";
 
 const MIN_TEXT_LENGTH = 50;
 const OCR_MAX_IMAGES_PER_PAGE = 3;
@@ -48,13 +49,6 @@ export interface PdfParserFailure {
 }
 
 export type PdfParserResult = PdfParserSuccess | PdfParserFailure;
-
-function cleanText(text: string): string {
-  return text
-    .replace(/\s+/g, " ")
-    .replace(/\n+/g, "\n")
-    .trim();
-}
 
 type StageResult = PdfParserSuccess | PdfParserFailure;
 
@@ -147,7 +141,7 @@ async function tryOcrWithPdfJs(
               data: { text },
             } = await worker.recognize(image.buffer);
             processedImages++;
-            const cleaned = cleanText(text || "");
+            const cleaned = filterOcrLines(text || "");
             if (cleaned.length > 0) {
               textParts.push(cleaned);
             }
