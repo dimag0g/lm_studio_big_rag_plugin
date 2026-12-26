@@ -22,9 +22,9 @@ test("formatRagContext builds citation blocks", () => {
     },
   ]);
 
-  assert.ok(full.includes("Citation 1 (from readme.txt, score: 0.812)"));
+  assert.ok(full.includes("Citation 1 (from /docs/readme.txt, score: 0.812)"));
   assert.ok(full.includes("Sample passage text"));
-  assert.ok(preview.includes("Citation 1 (from readme.txt, score: 0.812)"));
+  assert.ok(preview.includes("Citation 1 (from /docs/readme.txt, score: 0.812)"));
 });
 
 test("formatRagContext labels citations for OCR-processed chunks", () => {
@@ -40,6 +40,6 @@ test("formatRagContext labels citations for OCR-processed chunks", () => {
     },
   ]);
 
-  assert.ok(full.includes("Citation 1 (from scanned.pdf, OCR, score: 0.812)"));
-  assert.ok(preview.includes("Citation 1 (from scanned.pdf, OCR, score: 0.812)"));
+  assert.ok(full.includes("Citation 1 (from /docs/scanned.pdf, OCR, score: 0.812)"));
+  assert.ok(preview.includes("Citation 1 (from /docs/scanned.pdf, OCR, score: 0.812)"));
 });
